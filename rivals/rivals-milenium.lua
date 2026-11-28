@@ -180,6 +180,15 @@ getgenv().loaded = true
         end)
     end
 
+    -- spread the heavy one-time menu build across frames instead of doing it all in one unbroken stretch
+    local build_count = 0
+    local function maybe_yield()
+        build_count += 1
+        if build_count % 6 == 0 then
+            task.wait()
+        end
+    end
+
     local max = math.max 
     local floor = math.floor 
     local min = math.min 
@@ -916,6 +925,7 @@ getgenv().loaded = true
         end 
 
         function library:tab(properties)
+            maybe_yield()
             local cfg = {
                 name = properties.name or properties.Name or "visuals"; 
                 icon = properties.icon or properties.Icon or "http://www.roblox.com/asset/?id=6034767608";
@@ -1338,6 +1348,7 @@ getgenv().loaded = true
         --
 
         function library:section(properties)
+            maybe_yield()
             local cfg = {
                 name = properties.name or properties.Name or "section"; 
                 side = properties.side or properties.Side or "left";
@@ -1585,6 +1596,7 @@ getgenv().loaded = true
         end  
 
         function library:toggle(options) 
+            maybe_yield()
             local rand = math.random(1, 2) 
             local cfg = {
                 enabled = options.enabled or nil,
@@ -1851,6 +1863,7 @@ getgenv().loaded = true
         end 
         
         function library:slider(options) 
+            maybe_yield()
             local cfg = {
                 name = options.name or nil,
                 suffix = options.suffix or "",
@@ -2085,6 +2098,7 @@ getgenv().loaded = true
         end 
 
         function library:dropdown(options) 
+            maybe_yield()
             local cfg = {
                 name = options.name or nil;
                 info = options.info or nil;
@@ -2411,6 +2425,7 @@ getgenv().loaded = true
         end
 
         function library:label(options)
+            maybe_yield()
             local cfg = {
                 enabled = options.enabled or nil,
                 name = options.name or "Toggle",
@@ -2513,6 +2528,7 @@ getgenv().loaded = true
         end 
         
         function library:colorpicker(options) 
+            maybe_yield()
             local cfg = {
                 name = options.name or "Color", 
                 flag = options.flag or library:next_flag(),
@@ -3000,6 +3016,7 @@ getgenv().loaded = true
         end 
 
         function library:textbox(options) 
+            maybe_yield()
             local cfg = {
                 name = options.name or "TextBox",
                 placeholder = options.placeholder or options.placeholdertext or options.holder or options.holdertext or "type here...",
@@ -3130,6 +3147,7 @@ getgenv().loaded = true
         end
 
         function library:keybind(options) 
+            maybe_yield()
             local cfg = {
                 flag = options.flag or library:next_flag(),
                 callback = options.callback or function() end,
@@ -3466,6 +3484,7 @@ getgenv().loaded = true
         end
 
         function library:button(options) 
+            maybe_yield()
             local cfg = {
                 name = options.name or "TextBox",
                 callback = options.callback or function() end,
@@ -3635,6 +3654,7 @@ getgenv().loaded = true
         end 
 
         function library:list(properties) 
+            maybe_yield()
             local cfg = {
                 items = {};
                 options = properties.options or {"1", "2", "3"};
