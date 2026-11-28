@@ -97,12 +97,25 @@ getgenv().loaded = true
             last_touch = nil
         end
     end)
+    -- mouse: act on the press. touch: act when the finger lifts close to where it landed (a tap, not a scroll or a drag)
     local function tapbegan(object, handler)
-        local link = object.InputBegan:Connect(handler)
-        object.TouchTap:Connect(function()
-            handler({ UserInputType = Enum.UserInputType.TouchTap })
+        return object.InputBegan:Connect(function(input)
+            local kind = input.UserInputType
+            if kind == Enum.UserInputType.Touch then
+                local start = input.Position
+                local link
+                link = input.Changed:Connect(function()
+                    if input.UserInputState == Enum.UserInputState.End then
+                        link:Disconnect()
+                        if (input.Position - start).Magnitude < 16 then
+                            handler({ UserInputType = Enum.UserInputType.TouchTap, Position = input.Position })
+                        end
+                    end
+                end)
+            else
+                handler(input)
+            end
         end)
-        return link
     end
 
     local max = math.max 
@@ -238,13 +251,15 @@ getgenv().loaded = true
 
         function library:resizify(frame) 
             local Frame = Instance.new("TextButton")
-            Frame.Position = dim2(1, -10, 1, -10)
+            Frame.AnchorPoint = vec2(1, 1)
+            Frame.Position = dim2(1, 0, 1, 0)
             Frame.BorderColor3 = rgb(0, 0, 0)
-            Frame.Size = dim2(0, 10, 0, 10)
+            Frame.Size = dim2(0, uis.TouchEnabled and 34 or 18, 0, uis.TouchEnabled and 34 or 18)
             Frame.BorderSizePixel = 0
             Frame.BackgroundColor3 = rgb(255, 255, 255)
+            Frame.ZIndex = 50
             Frame.Parent = frame
-            Frame.BackgroundTransparency = 1 
+            Frame.BackgroundTransparency = 0.88 
             Frame.Text = ""
 
             local resizing = false 
@@ -273,17 +288,9 @@ getgenv().loaded = true
 
                     local current_size = dim2(
                         start_size.X.Scale,
-                        math.clamp(
-                            start_size.X.Offset + (input.Position.X - start.X),
-                            og_size.X.Offset,
-                            viewport_x
-                        ),
+                        math.clamp(start_size.X.Offset + (input.Position.X - start.X) / (library.window_scale or 1), og_size.X.Offset * 0.7, viewport_x / (library.window_scale or 1)),
                         start_size.Y.Scale,
-                        math.clamp(
-                            start_size.Y.Offset + (input.Position.Y - start.Y),
-                            og_size.Y.Offset,
-                            viewport_y
-                        )
+                        math.clamp(start_size.Y.Offset + (input.Position.Y - start.Y) / (library.window_scale or 1), og_size.Y.Offset * 0.7, viewport_y / (library.window_scale or 1))
                     )
 
                     library:tween(frame, {Size = current_size}, Enum.EasingStyle.Linear, 0.05)
@@ -326,7 +333,7 @@ getgenv().loaded = true
 
             frame.InputBegan:Connect(function(input)
                 if input.UserInputType == Enum.UserInputType.MouseButton1 or (input.UserInputType == Enum.UserInputType.Touch
-                    and (input.Position.Y + gui_offset) - frame.AbsolutePosition.Y < 90) then
+                    and (input.Position.Y + gui_offset) - frame.AbsolutePosition.Y < 80 * (library.window_scale or 1) + 20) then
                     dragging = true
                     start = input.Position
                     start_size = frame.Position
@@ -344,12 +351,9 @@ getgenv().loaded = true
                     local viewport_x = camera.ViewportSize.X
                     local viewport_y = camera.ViewportSize.Y
 
-                    local current_position = dim2(
-                        0,
-                        start_size.X.Offset + (input.Position.X - start.X),
-                        0,
-                        start_size.Y.Offset + (input.Position.Y - start.Y)
-                    )
+                    local center_x = math.clamp(start_size.X.Scale * viewport_x + start_size.X.Offset + (input.Position.X - start.X), 60, viewport_x - 60)
+                    local center_y = math.clamp(start_size.Y.Scale * viewport_y + start_size.Y.Offset + (input.Position.Y - start.Y), 40, viewport_y - 40)
+                    local current_position = dim2(0, center_x, 0, center_y)
 
                     library:tween(frame, {Position = current_position}, Enum.EasingStyle.Linear, 0.05)
                     library:close_element()
@@ -549,16 +553,29 @@ getgenv().loaded = true
                     Parent = library[ "items" ];
                     Size = cfg.size;
                     Name = "\0";
-                    Position = dim2(0.5, -cfg.size.X.Offset / 2, 0.5, -cfg.size.Y.Offset / 2);
+                    AnchorPoint = vec2(0.5, 0.5);
+                    Position = dim2(0.5, 0, 0.5, 0);
                     BorderColor3 = rgb(0, 0, 0);
                     BorderSizePixel = 0;
                     BackgroundColor3 = rgb(14, 14, 16)
-                }); items[ "main" ].Position = dim2(0, items[ "main" ].AbsolutePosition.X, 0, items[ "main" ].AbsolutePosition.Y)
+                });
 
-                library:create( "UIScale" , {
+                items[ "ui_scale" ] = library:create( "UIScale" , {
                     Parent = items[ "main" ];
                     Scale = scale;
                 });
+
+                -- fit the window to the screen: smaller on a phone, centred, and refitted when the screen changes
+                local function fit_window()
+                    local view = camera.ViewportSize
+                    local base = uis.TouchEnabled and 0.7 or scale
+                    local fit = math.min(base, (view.X - 24) / items[ "main" ].Size.X.Offset, (view.Y - 24) / items[ "main" ].Size.Y.Offset)
+                    fit = math.max(fit, 0.4)
+                    items[ "ui_scale" ].Scale = fit
+                    library.window_scale = fit
+                end
+                fit_window()
+                library:connection(camera:GetPropertyChangedSignal("ViewportSize"), fit_window)
 
                 library:create( "UICorner" , {
                     Parent = items[ "main" ];
@@ -1733,7 +1750,7 @@ getgenv().loaded = true
                 end
             end)
 
-            items[ "toggle_button" ].InputBegan:Connect(function(input)
+            tapbegan(items[ "toggle_button" ], function(input)
                 if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.TouchTap then
                     cfg.enabled = not cfg.enabled 
                     cfg.set(cfg.enabled)
@@ -1950,6 +1967,14 @@ getgenv().loaded = true
             items[ "slider" ].MouseButton1Down:Connect(function()
                 cfg.dragging = true 
                 library:tween(items[ "value" ], {TextColor3 = rgb(255, 255, 255)}, Enum.EasingStyle.Quad, 0.2)
+            end)
+
+            items[ "slider" ].InputBegan:Connect(function(input)
+                if input.UserInputType == Enum.UserInputType.Touch then
+                    cfg.dragging = true
+                    local size_x = math.clamp((input.Position.X - items[ "slider" ].AbsolutePosition.X) / items[ "slider" ].AbsoluteSize.X, 0, 1)
+                    cfg.set(((cfg.max - cfg.min) * size_x) + cfg.min)
+                end
             end)
 
             library:connection(uis.InputChanged, function(input)
