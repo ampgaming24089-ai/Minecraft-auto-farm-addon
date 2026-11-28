@@ -3,6 +3,7 @@
 -- The menu is the Skid Hub GUI library from the uploaded script. pb-core used to download its own UI; a small adapter (SkidUI, near the end)
 -- now answers the same calls with Skid Hub windows, tabs, sections and widgets. Nothing is downloaded when this runs.
 
+print("[PB] 1/5 script started")
 -- ===== Skid Hub GUI library =====
 -- Skid Hub (Bronx): Skid Hub GUI library + every feature from the old menu.
 -- The GUI (tabs, sections, sliders, dropdowns, themes, Christmas decorations) is the Skid Hub library, embedded below.
@@ -4637,6 +4638,7 @@ return Library, Flags
 end
 
 local Library = LoadChristmasUI()
+print("[PB] 2/5 Skid Hub library loaded")
 
 -- ===== pb-core: game logic, one module table =====
 local modules = {}
@@ -18258,7 +18260,7 @@ end
 
 return Stats
 end
-
+print("[PB] 3/5 pb-core modules defined")
 -- ===== Drawing canvas used by the ESP, rings and contest label =====
 local Canvas = (function(...)
 
@@ -19653,6 +19655,7 @@ local SkidUI = createSkidUI(Library, Canvas, buildThemeTab)
 local function launch()
     table.clear(loaded)
     loaded.ui = SkidUI
+    print("[PB] 5/5 starting main")
     local ok, result = xpcall(function()
         return import("main")(SkidUI, launch, Loader)
     end, function(problem)
