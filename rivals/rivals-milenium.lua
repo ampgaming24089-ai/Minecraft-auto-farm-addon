@@ -20,7 +20,16 @@ do
         if not character or not character.Parent then
             character = me.CharacterAdded:Wait()
         end
-        character:WaitForChild("HumanoidRootPart", 10)
+        local hrp = character:WaitForChild("HumanoidRootPart", 10)
+        -- Rivals streams terrain/parts in around the player, so the ground right under the spawn point may not have
+        -- arrived yet. Spawning (and running heavy code) before it has is the classic way to fall through the floor
+        -- and end up embedded underground, which only looks fixed once something (like toggling Fake Position) buys
+        -- enough real time for streaming to catch up. Ask the engine to make sure the ground here has actually arrived.
+        if hrp and workspace.StreamingEnabled then
+            pcall(function()
+                me:RequestStreamAroundAsync(hrp.Position, 8)
+            end)
+        end
         local hum = character:WaitForChild("Humanoid", 10)
         if hum then
             local settled, left = false, 20
