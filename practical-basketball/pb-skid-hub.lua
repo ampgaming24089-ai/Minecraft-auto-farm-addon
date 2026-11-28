@@ -18966,7 +18966,7 @@ local function createSkidUI(Library, Canvas, buildThemeTab)
         self.Dead = false
         self.Started = false
 
-        self.SkidWindow = Library:Window({ Prefix = "skid.", Suffix = "pb" })
+        self.SkidWindow = Library:Window({ Prefix = "skid.", Suffix = "hub" })
 
         local ui = self
         local window: any = {
@@ -19338,69 +19338,21 @@ local function createSkidUI(Library, Canvas, buildThemeTab)
     end
 
     function SkidUI.tab(self: any, name: string): any
+        if name == "Help" then
+            -- the old menu's help pages are not part of the Skid Hub menu
+            local sink: any = setmetatable({}, { __index = function() return function() return nil end end })
+            return { section = function() return sink end }
+        end
         return setmetatable({ UI = self, Name = name, State = self:newTab(name) }, Tab)
     end
 
     ---------------------------------------------------------------------------------------------------------------
     -- home page and change log
 
-    function SkidUI.home(self: any, definition: any)
-        local state = self:newTab("Home")
-        local sec = self:section(state, "Quick Start", 12)
-        for _, card in definition.QuickStart or {} do
-            sec:Button({
-                Name = card.Title,
-                Callback = function()
-                    self:fire(card.Callback, self.Window)
-                end,
-            })
-            if card.Text then
-                self:labels(sec, card.Text)
-            end
-        end
-        local about = self:section(state, "Menu", 6)
-        self:labels(about, "RightShift opens and hides this menu. Every main switch has a key box, click it and press a key to bind it")
-        self:labels(about, "Settings has configs, Theme has colors, Script has config codes and unload")
-    end
+    -- The old menu's Home quick-start page and Updates page are not used, the presets live in the Shoot tab.
+    function SkidUI.home(_self: any, _definition: any) end
 
-    function SkidUI.updates(self: any, definition: any)
-        local state = self:newTab("Updates")
-        local sec = self:section(state, "Version " .. tostring(definition.Version), 10)
-        sec:Label({ Name = tostring(definition.Date or "") })
-        local function groupLines(target: any, group: any)
-            for _, key in { "Added", "Changed", "Removed", "Fixed" } do
-                local list = group[key]
-                if type(list) == "table" and #list > 0 then
-                    target:Label({ Name = "<b>" .. key .. "</b>" })
-                    for _, line in list do
-                        self:labels(target, "- " .. line)
-                    end
-                end
-            end
-        end
-        for _, group in definition.Groups or {} do
-            groupLines(sec, group)
-        end
-        local shown = 0
-        for _, entry in definition.History or {} do
-            if shown >= 6 then
-                break
-            end
-            shown += 1
-            local box = self:section(state, "Version " .. tostring(entry.Version), 6)
-            box:Label({ Name = tostring(entry.Date or "") })
-            for _, line in entry.Lines or {} do
-                self:labels(box, "- " .. line)
-            end
-            for _, group in entry.Groups or {} do
-                groupLines(box, group)
-            end
-        end
-        if definition.Closing then
-            local closing = self:section(state, "Thanks", 3)
-            self:labels(closing, definition.Closing)
-        end
-    end
+    function SkidUI.updates(_self: any, _definition: any) end
 
     ---------------------------------------------------------------------------------------------------------------
     -- popups. The Skid Hub library has none, so a popup's text is shown as notifications, once per session.
