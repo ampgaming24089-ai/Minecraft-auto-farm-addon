@@ -99,11 +99,44 @@ getgenv().loaded = true
     end)
     -- mouse: act on the press. touch: act when the finger lifts close to where it landed (a tap, not a scroll or a drag)
     local function tapbegan(object, handler)
-        -- buttons: Activated fires for a mouse click, a touch tap or a gamepad press, and never for a scroll or a drag
         if object:IsA("GuiButton") then
-            return object.Activated:Connect(function()
+            -- Click events (release) are the backup. On touch the press itself is what is reliable (sliders already use it),
+            -- so a touch press that has not moved after a moment counts as the tap. One tap fires the handler once.
+            local pending, handled, token, last_click = false, false, 0, 0
+            local function run()
                 handler({ UserInputType = Enum.UserInputType.TouchTap })
-            end)
+            end
+            local function on_click()
+                local now = os.clock()
+                if now - last_click < 0.08 then return end -- Activated and MouseButton1Click arrive together
+                last_click = now
+                if pending then
+                    pending = false
+                    if handled then
+                        handled = false -- the press already did it
+                        return
+                    end
+                end
+                token += 1 -- cancels a press that is still waiting
+                run()
+            end
+            object.Activated:Connect(on_click)
+            object.MouseButton1Click:Connect(on_click)
+            if uis.TouchEnabled then
+                object.MouseButton1Down:Connect(function()
+                    pending, handled = true, false
+                    token += 1
+                    local mine = token
+                    local began = last_touch
+                    task.delay(0.12, function()
+                        if token ~= mine or not pending or handled then return end
+                        if began and last_touch and (last_touch - began).Magnitude > 12 then return end -- the finger moved: a scroll
+                        handled = true
+                        run()
+                    end)
+                end)
+            end
+            return nil
         end
         return object.InputBegan:Connect(function(input)
             local kind = input.UserInputType
