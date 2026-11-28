@@ -4027,7 +4027,7 @@ local TAB_ICONS = {
     misc      = "rbxassetid://10709769508",
     character = "rbxassetid://10747373176",
     configs   = "rbxassetid://10734950309",
-    cosmetics = "rbxassetid://6031075931",
+    cosmetics = "rbxassetid://129380150574313",
 }
 
 -- Executors without a Drawing library: give the script inert drawing objects so the rest still runs (overlays stay invisible)
