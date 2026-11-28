@@ -62,20 +62,27 @@ do
             end
         end)
 
-        -- Last resort, and the one that actually matters: if the character is still below the real ground after all
-        -- of the above, find the actual floor with a raycast and put the character back on top of it directly. This
-        -- is the same trick re-enabling Fake Position does by accident (re-asserting a part's CFrame near solid
-        -- geometry nudges Roblox's physics into resolving the overlap), done on purpose instead of as a side effect.
+        -- Last resort: if there is no ground at all within normal standing distance straight below the character
+        -- (a standing character always has ground within a few studs of its feet), something put it under the map,
+        -- inside geometry, or off the edge of this hub's floating platforms entirely. Rather than guess where the
+        -- "real" floor is with a long raycast, which this hub's multiple stacked platforms can fool, just use the
+        -- game's own spawn system to put the character back somewhere it already knows is valid.
         pcall(function()
             if not hrp or not hrp.Parent then return end
             local rayParams = RaycastParams.new()
             rayParams.FilterType = Enum.RaycastFilterType.Exclude
             rayParams.FilterDescendantsInstances = { character }
-            local result = workspace:Raycast(hrp.Position + Vector3.new(0, 500, 0), Vector3.new(0, -1000, 0), rayParams)
-            if result and result.Position.Y > hrp.Position.Y + 4 then
-                hrp.AssemblyLinearVelocity = Vector3.zero
-                hrp.AssemblyAngularVelocity = Vector3.zero
-                hrp.CFrame = CFrame.new(result.Position + Vector3.new(0, 3, 0)) * (hrp.CFrame - hrp.CFrame.Position)
+            local underFoot = workspace:Raycast(hrp.Position, Vector3.new(0, -12, 0), rayParams)
+            if not underFoot then
+                -- this runs before the menu exists yet, so there is no notification to show: just note it in the console
+                print("[Rivals] no ground under the character, respawning")
+                me:LoadCharacter()
+                pcall(function()
+                    local newChar = me.Character or me.CharacterAdded:Wait()
+                    newChar:WaitForChild("HumanoidRootPart", 10)
+                    newChar:WaitForChild("Humanoid", 10)
+                    task.wait(0.5)
+                end)
             end
         end)
     end)
