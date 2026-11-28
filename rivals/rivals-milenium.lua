@@ -61,6 +61,23 @@ do
                 end
             end
         end)
+
+        -- Last resort, and the one that actually matters: if the character is still below the real ground after all
+        -- of the above, find the actual floor with a raycast and put the character back on top of it directly. This
+        -- is the same trick re-enabling Fake Position does by accident (re-asserting a part's CFrame near solid
+        -- geometry nudges Roblox's physics into resolving the overlap), done on purpose instead of as a side effect.
+        pcall(function()
+            if not hrp or not hrp.Parent then return end
+            local rayParams = RaycastParams.new()
+            rayParams.FilterType = Enum.RaycastFilterType.Exclude
+            rayParams.FilterDescendantsInstances = { character }
+            local result = workspace:Raycast(hrp.Position + Vector3.new(0, 500, 0), Vector3.new(0, -1000, 0), rayParams)
+            if result and result.Position.Y > hrp.Position.Y + 4 then
+                hrp.AssemblyLinearVelocity = Vector3.zero
+                hrp.AssemblyAngularVelocity = Vector3.zero
+                hrp.CFrame = CFrame.new(result.Position + Vector3.new(0, 3, 0)) * (hrp.CFrame - hrp.CFrame.Position)
+            end
+        end)
     end)
     pcall(function()
         game:GetService("ReplicatedStorage"):WaitForChild("Modules", 10)
@@ -8172,7 +8189,7 @@ do
         seperator = true,
         callback  = function(v)
             flags.world_skybox_enabled = v
-            applySkybox(flags.skybox_preset or "Synthwave")
+            if v then applySkybox(flags.skybox_preset or "Synthwave") end
         end
     })
 
