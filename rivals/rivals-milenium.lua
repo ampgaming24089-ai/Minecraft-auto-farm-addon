@@ -61,30 +61,6 @@ do
                 end
             end
         end)
-
-        -- Last resort: if there is no ground at all within normal standing distance straight below the character
-        -- (a standing character always has ground within a few studs of its feet), something put it under the map,
-        -- inside geometry, or off the edge of this hub's floating platforms entirely. Rather than guess where the
-        -- "real" floor is with a long raycast, which this hub's multiple stacked platforms can fool, just use the
-        -- game's own spawn system to put the character back somewhere it already knows is valid.
-        pcall(function()
-            if not hrp or not hrp.Parent then return end
-            local rayParams = RaycastParams.new()
-            rayParams.FilterType = Enum.RaycastFilterType.Exclude
-            rayParams.FilterDescendantsInstances = { character }
-            local underFoot = workspace:Raycast(hrp.Position, Vector3.new(0, -12, 0), rayParams)
-            if not underFoot then
-                -- this runs before the menu exists yet, so there is no notification to show: just note it in the console
-                print("[Rivals] no ground under the character, respawning")
-                me:LoadCharacter()
-                pcall(function()
-                    local newChar = me.Character or me.CharacterAdded:Wait()
-                    newChar:WaitForChild("HumanoidRootPart", 10)
-                    newChar:WaitForChild("Humanoid", 10)
-                    task.wait(0.5)
-                end)
-            end
-        end)
     end)
     pcall(function()
         game:GetService("ReplicatedStorage"):WaitForChild("Modules", 10)
@@ -4369,6 +4345,15 @@ getgenv().SetFakePositionHideMesh = function(h)
         undergroundCaptureOriginal()
     end
 end
+
+task.spawn(function()
+    task.wait(1)
+    pcall(function()
+        setFakePosition(true)
+        task.wait(0.2)
+        setFakePosition(false)
+    end)
+end)
 
 UserInputService.InputBegan:Connect(function(input, gameProcessed)
     if gameProcessed then return end
