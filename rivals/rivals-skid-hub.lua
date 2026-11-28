@@ -4920,7 +4920,9 @@ do
         load_config = function(_self: any, json: string)
             return SkidLib:LoadConfig(json)
         end,
-        init_config = function(_self: any, _window: any)
+        -- the Rivals code calls this when its own tabs are done, the Festive and Settings tabs come last (finish_menu)
+        init_config = function(_self: any, _window: any) end,
+        finish_menu = function(_self: any)
             pcall(function()
                 SkidLib:FestiveTab(skidWindow)
             end)
@@ -5403,8 +5405,14 @@ RunService.Heartbeat:Connect(function()
     if UserInputService:IsKeyDown(Enum.KeyCode.S) then moveDir = moveDir - cam.CFrame.LookVector end
     if UserInputService:IsKeyDown(Enum.KeyCode.A) then moveDir = moveDir - cam.CFrame.RightVector end
     if UserInputService:IsKeyDown(Enum.KeyCode.D) then moveDir = moveDir + cam.CFrame.RightVector end
-    if UserInputService:IsKeyDown(Enum.KeyCode.Space) then moveDir = moveDir + Vector3.new(0, 1, 0) end
-    if UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) then moveDir = moveDir - Vector3.new(0, 1, 0) end
+    if UserInputService:IsKeyDown(Enum.KeyCode.Space) or flags.mobile_up then moveDir = moveDir + Vector3.new(0, 1, 0) end
+    if UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) or flags.mobile_down then moveDir = moveDir - Vector3.new(0, 1, 0) end
+    if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled then
+        local flyHum = char:FindFirstChildOfClass("Humanoid")
+        if flyHum and flyHum.MoveDirection.Magnitude > 0 then
+            moveDir = moveDir + flyHum.MoveDirection
+        end
+    end
 
     if moveDir.Magnitude > 0 then
         hrp.Velocity = moveDir.Unit * movementState.FlightSpeed
@@ -7888,7 +7896,7 @@ local function runBunnyHop()
     local char = LocalPlayer.Character
     local hum = char and char:FindFirstChildOfClass("Humanoid")
     if hum and hum.FloorMaterial ~= Enum.Material.Air then
-        if UserInputService:IsKeyDown(Enum.KeyCode.Space) then
+        if UserInputService:IsKeyDown(Enum.KeyCode.Space) or flags.mobile_up or hum.Jump then
             hum:ChangeState(Enum.HumanoidStateType.Jumping)
         end
     end
@@ -8490,26 +8498,6 @@ do
         icon    = "rbxassetid://6031075931"
     })
 
-    secVM:toggle({
-        name      = "show cosmetics changer",
-        default   = true,
-        seperator = true,
-        callback  = function(v)
-            flags.show_cosmetics_changer = v
-            pcall(function()
-                if shared.MeowCosmeticChanger and shared.MeowCosmeticChanger.SetVisible then
-                    shared.MeowCosmeticChanger.SetVisible(v)
-                elseif shared.CosmeticChangerWindow then
-                    shared.CosmeticChangerWindow.Visible = v
-                end
-            end)
-            pcall(function()
-                local coreGui = (gethui and gethui()) or game:GetService("CoreGui")
-                local pill = coreGui:FindFirstChild("_MeowCosmeticPill")
-                if pill then pill.Enabled = v end
-            end)
-        end
-    })
 
     secVM:dropdown({
         name      = "disable",
@@ -15170,406 +15158,7 @@ local function applyCosmeticToWeapon(weapon, cosmeticName, ctype, skipRebuild)
 end
 
 local function makeCosmeticChanger()
-	if cosmeticGuiState.Gui then return cosmeticGuiState.Gui end
-	rebuildCosmeticLists()
-
-	local host = (gethui and gethui()) or game:GetService("CoreGui")
-	local sg = host:FindFirstChild("_MeowCosmeticsHost")
-	if not sg then
-		sg = Instance.new("ScreenGui")
-		sg.Name = "_MeowCosmeticsHost"
-		sg.ResetOnSpawn = false
-		sg.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-		sg.DisplayOrder = 999
-		pcall(function() sg.Parent = host end)
-		if not sg.Parent then
-			pcall(function() sg.Parent = lp:WaitForChild("PlayerGui", 5) end)
-		end
-	end
-	shared.MeowCosmeticsGui = sg
-
-	-- Exact Screenshot Dimensions & Theme (Compact Sleek Dark UI)
-	local gui = Instance.new("Frame")
-	gui.Name = "CosmeticChanger"
-	gui.BackgroundColor3 = Color3.fromRGB(12, 12, 14)
-	gui.BorderColor3 = Color3.fromRGB(34, 34, 38)
-	gui.BorderSizePixel = 1
-	gui.Position = UDim2.new(0.5, -300, 0.5, -320)
-	gui.Size = UDim2.fromOffset(600, 640)
-	gui.Visible = (cosmeticGuiState.Wanted == true)
-	gui.ZIndex = 900
-	gui.Parent = sg
-	CosmeticChangerWindow = gui
-	shared.CosmeticChangerWindow = gui
-	cosmeticGuiState.Gui = gui
-	pcall(makeDraggable, gui, title)
-
-	local title = Instance.new("TextLabel")
-	title.BackgroundTransparency = 1
-	title.BorderSizePixel = 0
-	title.Font = Enum.Font.Code
-	title.Text = "Cosmetic Changer"
-	title.TextColor3 = Color3.fromRGB(220, 220, 220)
-	title.TextSize = 13
-	title.Size = UDim2.new(1, 0, 0, 28)
-	title.ZIndex = 901
-	title.Parent = gui
-
-	makeDraggable(gui, title)
-
-	local body = Instance.new("Frame")
-	body.BackgroundColor3 = Color3.fromRGB(8, 8, 10)
-	body.BorderColor3 = Color3.fromRGB(26, 26, 30)
-	body.BorderSizePixel = 1
-	body.Position = UDim2.fromOffset(10, 28)
-	body.Size = UDim2.new(1, -20, 1, -38)
-	body.ZIndex = 901
-	body.Parent = gui
-
-	local function mkLabel(parent, text, pos, size)
-		local l = Instance.new("TextLabel")
-		l.BackgroundTransparency = 1
-		l.Font = Enum.Font.Code
-		l.Text = text
-		l.TextColor3 = Color3.fromRGB(150, 150, 160)
-		l.TextXAlignment = Enum.TextXAlignment.Left
-		l.TextSize = 12
-		l.Position = pos
-		l.Size = size
-		l.ZIndex = 902
-		l.Parent = parent
-		return l
-	end
-
-	local function mkInput(parent, placeholder, pos, size)
-		local b = Instance.new("TextBox")
-		b.BackgroundColor3 = Color3.fromRGB(10, 10, 12)
-		b.BorderColor3 = Color3.fromRGB(28, 28, 32)
-		b.ClearTextOnFocus = false
-		b.Font = Enum.Font.Code
-		b.PlaceholderText = placeholder
-		b.PlaceholderColor3 = Color3.fromRGB(85, 85, 95)
-		b.Text = ""
-		b.TextColor3 = Color3.fromRGB(225, 225, 230)
-		b.TextSize = 12
-		b.TextXAlignment = Enum.TextXAlignment.Left
-		b.Position = pos
-		b.Size = size
-		b.ZIndex = 902
-		b.Parent = parent
-		local pad = Instance.new("UIPadding")
-		pad.PaddingLeft = UDim.new(0, 6)
-		pad.Parent = b
-		return b
-	end
-
-	local function mkActionBtn(parent, text, pos, size)
-		local btn = Instance.new("TextButton")
-		btn.AutoButtonColor = false
-		btn.BackgroundColor3 = Color3.fromRGB(12, 12, 14)
-		btn.BorderColor3 = Color3.fromRGB(28, 28, 32)
-		btn.Font = Enum.Font.Code
-		btn.Text = text
-		btn.TextColor3 = Color3.fromRGB(220, 220, 225)
-		btn.TextSize = 12
-		btn.Position = pos
-		btn.Size = size
-		btn.ZIndex = 902
-		btn.Parent = parent
-		return btn
-	end
-
-	-- 1. Weapon Filter Section
-	mkLabel(body, "weapon filter", UDim2.fromOffset(8, 6), UDim2.new(1, -16, 0, 16))
-	local weaponSearch = mkInput(body, "grenade launcher...", UDim2.fromOffset(8, 24), UDim2.new(1, -16, 0, 22))
-
-	local weaponGrid = Instance.new("ScrollingFrame")
-	weaponGrid.BackgroundColor3 = Color3.fromRGB(10, 10, 12)
-	weaponGrid.BorderColor3 = Color3.fromRGB(24, 24, 28)
-	weaponGrid.CanvasSize = UDim2.new()
-	weaponGrid.ScrollBarThickness = 4
-	weaponGrid.Position = UDim2.fromOffset(8, 50)
-	weaponGrid.Size = UDim2.new(1, -16, 0, 160)
-	weaponGrid.ZIndex = 902
-	weaponGrid.Parent = body
-
-	-- 2. Cosmetic Filter Section
-	mkLabel(body, "cosmetic filter", UDim2.fromOffset(8, 216), UDim2.new(1, -16, 0, 16))
-	local cosmeticSearch = mkInput(body, "red...", UDim2.fromOffset(8, 234), UDim2.new(1, -16, 0, 22))
-
-	local cosmeticGrid = Instance.new("ScrollingFrame")
-	cosmeticGrid.BackgroundColor3 = Color3.fromRGB(10, 10, 12)
-	cosmeticGrid.BorderColor3 = Color3.fromRGB(24, 24, 28)
-	cosmeticGrid.CanvasSize = UDim2.new()
-	cosmeticGrid.ScrollBarThickness = 4
-	cosmeticGrid.Position = UDim2.fromOffset(8, 260)
-	cosmeticGrid.Size = UDim2.new(1, -16, 0, 160)
-	cosmeticGrid.ZIndex = 902
-	cosmeticGrid.Parent = body
-
-	-- 3. Selector Bar (skin, wrap, charm, finisher)
-	local modeText = Instance.new("TextLabel")
-	local modeButton = Instance.new("TextButton")
-	modeButton.AutoButtonColor = false
-	modeButton.BackgroundColor3 = Color3.fromRGB(10, 10, 12)
-	modeButton.BorderColor3 = Color3.fromRGB(28, 28, 32)
-	modeButton.Position = UDim2.fromOffset(8, 428)
-	modeButton.Size = UDim2.new(1, -16, 0, 24)
-	modeButton.Text = ""
-	modeButton.ZIndex = 902
-	modeButton.Parent = body
-
-	modeText.BackgroundTransparency = 1
-	modeText.Font = Enum.Font.Code
-	modeText.Text = "skin"
-	modeText.TextColor3 = Color3.fromRGB(220, 220, 220)
-	modeText.TextXAlignment = Enum.TextXAlignment.Left
-	modeText.TextSize = 12
-	modeText.Position = UDim2.fromOffset(8, 0)
-	modeText.Size = UDim2.new(1, -24, 1, 0)
-	modeText.ZIndex = 903
-	modeText.Parent = modeButton
-
-	local modeArrow = Instance.new("TextLabel")
-	modeArrow.BackgroundTransparency = 1
-	modeArrow.Font = Enum.Font.Code
-	modeArrow.Text = ">"
-	modeArrow.TextColor3 = Color3.fromRGB(220, 220, 220)
-	modeArrow.TextXAlignment = Enum.TextXAlignment.Right
-	modeArrow.TextSize = 12
-	modeArrow.Position = UDim2.fromOffset(0, 0)
-	modeArrow.Size = UDim2.new(1, -8, 1, 0)
-	modeArrow.ZIndex = 903
-	modeArrow.Parent = modeButton
-
-	-- 4. Action Buttons
-	local applyAll = mkActionBtn(body, "apply selected to all", UDim2.fromOffset(8, 458), UDim2.new(1, -16, 0, 26))
-
-	local halfW = math.floor((600 - 20 - 16 - 6) / 2)
-	local reset = mkActionBtn(body, "reset to defaults", UDim2.fromOffset(8, 490), UDim2.fromOffset(halfW, 26))
-	local close = mkActionBtn(body, "close", UDim2.fromOffset(8 + halfW + 6, 490), UDim2.fromOffset(halfW, 26))
-
-	-- 5. Footer Text
-	local footer = Instance.new("TextLabel")
-	footer.BackgroundTransparency = 1
-	footer.Font = Enum.Font.Code
-	footer.Text = "right click a weapon to toggle the skin changer for it."
-	footer.TextColor3 = Color3.fromRGB(120, 120, 130)
-	footer.TextSize = 11
-	footer.Position = UDim2.fromOffset(8, 524)
-	footer.Size = UDim2.new(1, -16, 0, 20)
-	footer.ZIndex = 902
-	footer.Parent = body
-
-	local function clearChildren(parent)
-		for _, ch in ipairs(parent:GetChildren()) do
-			if ch:IsA("GuiObject") then ch:Destroy() end
-		end
-	end
-
-	local function passes(entry, search)
-		if not search or search == "" then return true end
-		local s = tostring(search):lower()
-		return tostring(entry.Name):lower():find(s, 1, true) ~= nil
-			or tostring(entry.Display or ""):lower():find(s, 1, true) ~= nil
-	end
-
-	local function makeTile(parent, entry, index, selected, callback, rightCallback)
-		local col = (index - 1) % cosmeticGuiState.Columns
-		local row = math.floor((index - 1) / cosmeticGuiState.Columns)
-
-		local tile = Instance.new("TextButton")
-		tile.AutoButtonColor = false
-		tile.BackgroundColor3 = selected and Color3.fromRGB(24, 26, 32) or Color3.fromRGB(16, 17, 20)
-		tile.BorderColor3 = selected and Color3.fromRGB(0, 162, 255) or Color3.fromRGB(24, 25, 28)
-		tile.BorderSizePixel = 1
-		tile.Position = UDim2.fromOffset(col * (cosmeticGuiState.TileW + 4) + 4, row * (cosmeticGuiState.TileH + 4) + 4)
-		tile.Size = UDim2.fromOffset(cosmeticGuiState.TileW, cosmeticGuiState.TileH)
-		tile.ClipsDescendants = true
-		tile.Text = ""
-		tile.ZIndex = 903
-		tile.Parent = parent
-
-		local corner = Instance.new("UICorner")
-		corner.CornerRadius = UDim.new(0, 4)
-		corner.Parent = tile
-
-		if selected then
-			local stroke = Instance.new("UIStroke")
-			stroke.Color = Color3.fromRGB(0, 162, 255)
-			stroke.Thickness = 1.2
-			stroke.Parent = tile
-		end
-
-		if entry.Disabled then
-			local dBadge = Instance.new("Frame")
-			dBadge.BackgroundColor3 = Color3.fromRGB(180, 40, 40)
-			dBadge.Position = UDim2.new(1, -12, 0, 2)
-			dBadge.Size = UDim2.fromOffset(8, 8)
-			dBadge.ZIndex = 905
-			dBadge.Parent = tile
-			Instance.new("UICorner", dBadge).CornerRadius = UDim.new(1, 0)
-		end
-
-		local img = Instance.new("ImageLabel")
-		img.BackgroundTransparency = 1
-		img.Image = entry.Image or ""
-		img.ScaleType = Enum.ScaleType.Fit
-		img.Position = UDim2.fromOffset(6, 4)
-		img.Size = UDim2.fromOffset(cosmeticGuiState.TileW - 12, cosmeticGuiState.TileH - 26)
-		img.ZIndex = 904
-		img.Parent = tile
-
-		local name = Instance.new("TextLabel")
-		name.BackgroundTransparency = 1
-		name.Font = Enum.Font.Code
-		name.Text = entry.Display
-		name.TextColor3 = Color3.fromRGB(240, 240, 240)
-		name.TextSize = 11
-		name.TextWrapped = true
-		name.TextScaled = false
-		name.Position = UDim2.fromOffset(2, cosmeticGuiState.TileH - 22)
-		name.Size = UDim2.fromOffset(cosmeticGuiState.TileW - 4, 20)
-		name.ZIndex = 904
-		name.Parent = tile
-
-		tile.MouseButton1Click:Connect(function()
-			callback(entry)
-		end)
-		tile.MouseButton2Click:Connect(function()
-			if rightCallback then rightCallback(entry) end
-		end)
-	end
-
-	local function refresh()
-		clearChildren(weaponGrid)
-		clearChildren(cosmeticGrid)
-
-		local wcount = 0
-		for _, entry in ipairs(cosmeticGuiState.Weapons) do
-			if passes(entry, cosmeticGuiState.WeaponSearch) then
-				wcount += 1
-				local isSel = (cosmeticGuiState.SelectedWeapon == entry.Name)
-				local isDis = (cosmeticGuiState.DisabledWeapons[entry.Name] == true)
-				local itemData = {
-					Name = entry.Name,
-					Display = entry.Display,
-					Image = entry.Image,
-					Disabled = isDis
-				}
-				makeTile(weaponGrid, itemData, wcount, isSel, function(chosen)
-					cosmeticGuiState.SelectedWeapon = chosen.Name
-					local currentEquip = equip[chosen.Name]
-					if currentEquip and currentEquip[cosmeticGuiState.Mode] then
-						cosmeticGuiState.SelectedCosmetic = currentEquip[cosmeticGuiState.Mode].Name
-					else
-						cosmeticGuiState.SelectedCosmetic = nil
-					end
-					rebuildCosmeticLists()
-					refresh()
-				end, function(chosen)
-					cosmeticGuiState.DisabledWeapons[chosen.Name] = not cosmeticGuiState.DisabledWeapons[chosen.Name]
-					refresh()
-				end)
-			end
-		end
-		weaponGrid.CanvasSize = UDim2.fromOffset(0, math.max(160, math.ceil(wcount / cosmeticGuiState.Columns) * (cosmeticGuiState.TileH + 4) + 8))
-
-		-- Exact Kicia Random Shuffle Icon
-		local randomEntry = {
-			Name = "__random",
-			Display = "Random",
-			Image = "rbxassetid://94238795177693"
-		}
-		makeTile(cosmeticGrid, randomEntry, 1, cosmeticGuiState.SelectedCosmetic == "__random", function()
-			cosmeticGuiState.SelectedCosmetic = "__random"
-			if cosmeticGuiState.SelectedWeapon then
-				applyCosmeticToWeapon(cosmeticGuiState.SelectedWeapon, "__random", cosmeticGuiState.Mode)
-			end
-			rebuildCosmeticLists()
-			refresh()
-		end)
-
-		local ccount = 1
-		for _, entry in ipairs(cosmeticGuiState.Cosmetics) do
-			if passes(entry, cosmeticGuiState.CosmeticSearch) then
-				ccount += 1
-				local isSel = (cosmeticGuiState.SelectedCosmetic == entry.Name)
-				makeTile(cosmeticGrid, entry, ccount, isSel, function(chosen)
-					cosmeticGuiState.SelectedCosmetic = chosen.Name
-					if cosmeticGuiState.SelectedWeapon then
-						applyCosmeticToWeapon(cosmeticGuiState.SelectedWeapon, chosen.Name, cosmeticGuiState.Mode)
-					end
-					rebuildCosmeticLists()
-					refresh()
-				end)
-			end
-		end
-		cosmeticGrid.CanvasSize = UDim2.fromOffset(0, math.max(160, math.ceil(ccount / cosmeticGuiState.Columns) * (cosmeticGuiState.TileH + 4) + 8))
-	end
-
-	cosmeticGuiState.Refresh = refresh
-
-	local wSearchThread, cSearchThread
-	weaponSearch:GetPropertyChangedSignal("Text"):Connect(function()
-		cosmeticGuiState.WeaponSearch = weaponSearch.Text
-		if wSearchThread then task.cancel(wSearchThread) end
-		wSearchThread = task.delay(0.1, refresh)
-	end)
-	cosmeticSearch:GetPropertyChangedSignal("Text"):Connect(function()
-		cosmeticGuiState.CosmeticSearch = cosmeticSearch.Text
-		if cSearchThread then task.cancel(cSearchThread) end
-		cSearchThread = task.delay(0.1, refresh)
-	end)
-
-	local modes = { "Skin", "Wrap", "Charm", "Finisher" }
-	local modeIndex = 1
-	modeButton.MouseButton1Click:Connect(function()
-		modeIndex = (modeIndex % #modes) + 1
-		cosmeticGuiState.Mode = modes[modeIndex]
-		modeText.Text = cosmeticGuiState.Mode:lower()
-		rebuildCosmeticLists()
-		refresh()
-	end)
-
-	applyAll.MouseButton1Click:Connect(function()
-		local selected = cosmeticGuiState.SelectedCosmetic
-		if not selected then return end
-		for _, weapon in ipairs(cosmeticGuiState.Weapons) do
-			applyCosmeticToWeapon(weapon.Name, selected, cosmeticGuiState.Mode, true)
-			task.defer(forceCosmeticUpdate, weapon.Name, cosmeticGuiState.Mode)
-		end
-		rebuildinv()
-		saferep("CosmeticInventory")
-		saferep("WeaponInventory")
-		rebuildCosmeticLists()
-		refresh()
-	end)
-
-	reset.MouseButton1Click:Connect(function()
-		table.clear(equip)
-		table.clear(fcache)
-		rebuildinv()
-		saferep("WeaponInventory")
-		rebuildCosmeticLists()
-		refresh()
-	end)
-
-	close.MouseButton1Click:Connect(function()
-		cosmeticGuiState.Wanted = false
-		gui.Visible = false
-	end)
-
-	local nextCosmeticGuiUpdate = 0
-	RunService.Heartbeat:Connect(function()
-		local now = os.clock()
-		if now < nextCosmeticGuiUpdate then return end
-		nextCosmeticGuiUpdate = now + 0.1
-		gui.Visible = (cosmeticGuiState.Wanted == true)
-	end)
-
-	refresh()
-	return gui
+	return nil
 end
 
 shared.MeowCosmeticChanger = nil
@@ -15647,53 +15236,393 @@ shared.MeowCosmeticChanger = {
 	State = cosmeticGuiState
 }
 
--- Ensure GUI is created and visible immediately if enabled in menu
-pcall(function()
-    makeCosmeticChanger()
-    if flags.show_cosmetics_changer ~= false then
-        shared.MeowCosmeticChanger.SetVisible(true)
-    end
-end)
 
-end)
+-- ===== Cosmetic changer, now a tab of the Skid Hub menu (it used to be its own window) =====
+do
+    local state = cosmeticGuiState
+    local ready = false
+    local PAGE = 20
+    local page = 1
+    local weaponByLabel: { [string]: any } = {}
+    local cosmeticByLabel: { [string]: any } = {}
+    local shownCosmetics: { any } = {}
 
-local function initCosmeticChangerPill()
-    local coreGui = (gethui and gethui()) or game:GetService("CoreGui")
-    local sg = Instance.new("ScreenGui")
-    sg.Name = "_MeowCosmeticPill"
-    sg.ResetOnSpawn = false
-    pcall(function() sg.Parent = coreGui end)
-    if not sg.Parent then
-        pcall(function() sg.Parent = LocalPlayer:FindFirstChild("PlayerGui") or LocalPlayer:WaitForChild("PlayerGui", 0.5) end)
+    local function notify(title: string, info: string?)
+        pcall(function()
+            Library.notifications:create_notification({ name = title, info = info or "", lifetime = 2 })
+        end)
     end
 
-    local pill = Instance.new("TextButton")
-    pill.Text = "Cosmetic Changer"
-    pill.TextColor3 = Color3.fromRGB(210, 210, 220)
-    pill.Font = Enum.Font.Code
-    pill.TextSize = 11
-    pill.Size = UDim2.fromOffset(130, 24)
-    pill.Position = UDim2.new(1, -145, 1, -34)
-    pill.BackgroundColor3 = Color3.fromRGB(14, 15, 19)
-    pill.BorderSizePixel = 0
-    pill.Parent = sg
-    Instance.new("UICorner", pill).CornerRadius = UDim.new(0, 4)
-    local s = Instance.new("UIStroke", pill)
-    s.Color = Color3.fromRGB(0, 162, 255)
-    s.Thickness = 1
-
-    pill.MouseButton1Click:Connect(function()
-        if shared.MeowCosmeticChanger and shared.MeowCosmeticChanger.Toggle then
-            shared.MeowCosmeticChanger.Toggle()
-        elseif CosmeticChangerWindow then
-            CosmeticChangerWindow.Visible = not CosmeticChangerWindow.Visible
+    local function labelsFor(list: { any }, byLabel: { [string]: any }): { string }
+        table.clear(byLabel)
+        local out: { string } = {}
+        local seen: { [string]: number } = {}
+        for _, entry in ipairs(list) do
+            local label = tostring(entry.Display or entry.Name)
+            local count = (seen[label] or 0) + 1
+            seen[label] = count
+            if count > 1 then
+                label = label .. " (" .. count .. ")"
+            end
+            byLabel[label] = entry
+            table.insert(out, label)
         end
-    end)
+        return out
+    end
+
+    local function matches(entry: any, query: string): boolean
+        if query == "" then
+            return true
+        end
+        return string.find(string.lower(tostring(entry.Display or entry.Name)), query, 1, true) ~= nil
+    end
+
+    local function weaponOptions(): { string }
+        rebuildCosmeticLists()
+        local options = labelsFor(state.Weapons, weaponByLabel)
+        if #options == 0 then
+            options = { "none loaded yet" }
+        end
+        return options
+    end
+
+    -- the cosmetics of the picked weapon and type, filtered by the search box, one page at a time
+    local function cosmeticOptions(): ({ string }, number, number)
+        rebuildCosmeticLists()
+        local query = string.lower(state.CosmeticSearch or "")
+        local all: { any } = { { Name = "__random", Display = "Random" } }
+        for _, entry in ipairs(state.Cosmetics) do
+            if matches(entry, query) then
+                table.insert(all, entry)
+            end
+        end
+        local pages = math.max(1, math.ceil(#all / PAGE))
+        page = math.clamp(page, 1, pages)
+        table.clear(shownCosmetics)
+        for index = (page - 1) * PAGE + 1, math.min(#all, page * PAGE) do
+            table.insert(shownCosmetics, all[index])
+        end
+        return labelsFor(shownCosmetics, cosmeticByLabel), pages, #all
+    end
+
+    local cosmeticList: any
+    local pageLabel: any
+
+    local function refreshCosmetics()
+        local options, pages, total = cosmeticOptions()
+        if cosmeticList and cosmeticList.refresh_options then
+            cosmeticList.refresh_options(cosmeticList, options)
+        end
+        if pageLabel then
+            pageLabel:set("page " .. page .. " of " .. pages .. "  (" .. total .. " found)")
+        end
+    end
+
+    local function reselect()
+        local current = equip[state.SelectedWeapon or ""]
+        if current and current[state.Mode] then
+            state.SelectedCosmetic = current[state.Mode].Name
+        else
+            state.SelectedCosmetic = nil
+        end
+    end
+
+    local tab = window:tab({ name = "cosmetics" })
+    local secPick = tab:section({ name = "Pick A Weapon" })
+    local secApply = tab:section({ name = "Pick A Cosmetic" })
+
+    local weaponChoices = weaponOptions()
+    local firstWeapon = state.SelectedWeapon
+    local weaponDefault = weaponChoices[1]
+    for label, entry in pairs(weaponByLabel) do
+        if entry.Name == firstWeapon then
+            weaponDefault = label
+        end
+    end
+
+    local weaponList = secPick:list({
+        name = "Weapon",
+        options = weaponChoices,
+        default = weaponDefault,
+        callback = function(label)
+            if not ready then return end
+            local entry = weaponByLabel[label]
+            if not entry then return end
+            state.SelectedWeapon = entry.Name
+            reselect()
+            page = 1
+            refreshCosmetics()
+        end,
+    })
+
+    secPick:dropdown({
+        name = "Cosmetic Type",
+        items = { "Skin", "Wrap", "Charm", "Finisher" },
+        default = state.Mode,
+        callback = function(mode)
+            if not ready then return end
+            state.Mode = mode
+            reselect()
+            page = 1
+            refreshCosmetics()
+        end,
+    })
+
+    secPick:textbox({
+        name = "Search Cosmetics",
+        default = "",
+        callback = function(text)
+            if not ready then return end
+            state.CosmeticSearch = tostring(text or "")
+            page = 1
+            refreshCosmetics()
+        end,
+    })
+
+    secPick:button({
+        name = "Apply Picked Cosmetic To All Weapons",
+        callback = function()
+            local selected = state.SelectedCosmetic
+            if not selected then
+                notify("Cosmetics", "Pick a cosmetic first")
+                return
+            end
+            for _, weapon in ipairs(state.Weapons) do
+                applyCosmeticToWeapon(weapon.Name, selected, state.Mode, true)
+                task.defer(forceCosmeticUpdate, weapon.Name, state.Mode)
+            end
+            rebuildinv()
+            saferep("CosmeticInventory")
+            saferep("WeaponInventory")
+            rebuildCosmeticLists()
+            notify("Cosmetics", "Applied to all weapons")
+        end,
+    })
+
+    secPick:button({
+        name = "Reset All Cosmetics",
+        callback = function()
+            table.clear(equip)
+            table.clear(fcache)
+            rebuildinv()
+            saferep("WeaponInventory")
+            state.SelectedCosmetic = nil
+            refreshCosmetics()
+            notify("Cosmetics", "Reset")
+        end,
+    })
+
+    secPick:button({
+        name = "Reload Weapon List",
+        callback = function()
+            local options = weaponOptions()
+            weaponList.refresh_options(weaponList, options)
+            notify("Cosmetics", #state.Weapons .. " weapons found")
+            refreshCosmetics()
+        end,
+    })
+
+    cosmeticList = secApply:list({
+        name = "Cosmetic",
+        options = { "Random" },
+        default = "Random",
+        callback = function(label)
+            if not ready then return end
+            local entry = cosmeticByLabel[label]
+            if not entry or not state.SelectedWeapon then return end
+            state.SelectedCosmetic = entry.Name
+            applyCosmeticToWeapon(state.SelectedWeapon, entry.Name, state.Mode)
+            rebuildCosmeticLists()
+            notify(state.SelectedWeapon, "now uses " .. tostring(entry.Display or entry.Name))
+        end,
+    })
+
+    pageLabel = secApply:label({ name = "page 1" })
+
+    secApply:button({
+        name = "Previous Page",
+        callback = function()
+            page = math.max(1, page - 1)
+            refreshCosmetics()
+        end,
+    })
+    secApply:button({
+        name = "Next Page",
+        callback = function()
+            page += 1
+            refreshCosmetics()
+        end,
+    })
+
+    -- the weapon dropdown above starts on the first weapon, make the state match before the first refresh
+    if weaponByLabel[weaponDefault] then
+        state.SelectedWeapon = weaponByLabel[weaponDefault].Name
+    end
+    refreshCosmetics()
+    ready = true
 end
+
+-- ===== Touch controls: on screen buttons for the features that were keybinds or keyboard keys =====
+do
+    local input: any = game:GetService("UserInputService")
+    local touchOnly = input.TouchEnabled and not input.KeyboardEnabled
+    local host: any = (gethui and gethui()) or game:GetService("CoreGui")
+    local gui = Instance.new("ScreenGui")
+    gui.Name = "_MeowMobileControls"
+    gui.ResetOnSpawn = false
+    gui.DisplayOrder = 60
+    gui.Enabled = touchOnly
+    pcall(function() gui.Parent = host end)
+    if not gui.Parent then
+        pcall(function() gui.Parent = LocalPlayer:WaitForChild("PlayerGui", 5) end)
+    end
+
+    local size = 56
+    local moveMode = false
+    local latchAim = false
+    local buttons: { any } = {}
+
+    local function paint(button: any, on: boolean)
+        button.BackgroundColor3 = if on then Color3.fromRGB(240, 56, 72) else Color3.fromRGB(14, 22, 18)
+    end
+
+    local function addButton(text: string, slot: number, hold: boolean, press: (boolean) -> (), isOn: (() -> boolean)?)
+        local button = Instance.new("TextButton")
+        button.Text = text
+        button.Font = Enum.Font.GothamBold
+        button.TextSize = 13
+        button.TextColor3 = Color3.fromRGB(248, 242, 228)
+        button.AutoButtonColor = false
+        button.Size = UDim2.fromOffset(size, size)
+        button.Position = UDim2.new(1, -(size + 18), 0.3, slot * (size + 10))
+        button.BackgroundColor3 = Color3.fromRGB(14, 22, 18)
+        button.BackgroundTransparency = 0.15
+        button.BorderSizePixel = 0
+        button.ZIndex = 5
+        button.Parent = gui
+        local corner = Instance.new("UICorner")
+        corner.CornerRadius = UDim.new(0, 12)
+        corner.Parent = button
+        local stroke = Instance.new("UIStroke")
+        stroke.Color = Color3.fromRGB(240, 56, 72)
+        stroke.Thickness = 1.5
+        stroke.Parent = button
+
+        local dragStart: Vector2? = nil
+        local startPosition: UDim2? = nil
+        local active: any = nil
+        button.InputBegan:Connect(function(event: any)
+            if event.UserInputType ~= Enum.UserInputType.Touch and event.UserInputType ~= Enum.UserInputType.MouseButton1 then
+                return
+            end
+            active = event
+            if moveMode then
+                dragStart = Vector2.new(event.Position.X, event.Position.Y)
+                startPosition = button.Position
+                return
+            end
+            press(true)
+            if isOn then paint(button, isOn()) elseif hold then paint(button, true) end
+            if hold then
+                event.Changed:Connect(function()
+                    if event.UserInputState == Enum.UserInputState.End then
+                        press(false)
+                        paint(button, if isOn then isOn() else false)
+                    end
+                end)
+            else
+                task.delay(0.15, function() paint(button, if isOn then isOn() else false) end)
+            end
+        end)
+        input.InputChanged:Connect(function(event: any)
+            if not moveMode or not dragStart or not startPosition then return end
+            if event ~= active and event.UserInputType ~= Enum.UserInputType.MouseMovement then return end
+            local delta = Vector2.new(event.Position.X, event.Position.Y) - dragStart
+            button.Position = UDim2.new(startPosition.X.Scale, startPosition.X.Offset + delta.X, startPosition.Y.Scale, startPosition.Y.Offset + delta.Y)
+        end)
+        input.InputEnded:Connect(function(event: any)
+            if event == active then
+                dragStart = nil
+                active = nil
+            end
+        end)
+        table.insert(buttons, { Button = button, IsOn = isOn })
+        return button
+    end
+
+    addButton("AIM", 0, true, function(down: boolean)
+        flags.aimbot_active = down or latchAim
+    end, nil)
+    addButton("FAKE\nPOS", 1, false, function()
+        pcall(function()
+            getgenv().ToggleFakePosition()
+        end)
+    end, function(): boolean
+        return fakePos ~= nil and fakePos.Enabled == true
+    end)
+    addButton("UP", 2, true, function(down: boolean)
+        flags.mobile_up = down
+    end, nil)
+    addButton("DOWN", 3, true, function(down: boolean)
+        flags.mobile_down = down
+    end, nil)
+
+    task.spawn(function()
+        while not meowState.Destroyed do
+            task.wait(0.3)
+            for _, entry in ipairs(buttons) do
+                if entry.IsOn then
+                    paint(entry.Button, entry.IsOn())
+                end
+            end
+        end
+        gui:Destroy()
+    end)
+
+    local tab = window:tab({ name = "mobile" })
+    local sec = tab:section({ name = "Touch Controls" })
+    sec:label({ name = "buttons for aim, fake position and flying" })
+    sec:toggle({
+        name = "Show Touch Buttons",
+        default = touchOnly,
+        callback = function(on) gui.Enabled = on end,
+    })
+    sec:toggle({
+        name = "Move Buttons (drag them)",
+        default = false,
+        callback = function(on) moveMode = on end,
+    })
+    sec:toggle({
+        name = "Aim Always Active",
+        default = false,
+        callback = function(on)
+            latchAim = on
+            flags.aimbot_active = on
+        end,
+    })
+    sec:slider({
+        name = "Button Size",
+        min = 40,
+        max = 90,
+        interval = 2,
+        default = size,
+        suffix = " px",
+        callback = function(value)
+            size = value
+            for _, entry in ipairs(buttons) do
+                entry.Button.Size = UDim2.fromOffset(value, value)
+            end
+        end,
+    })
+    sec:label({ name = "hold AIM to aim, tap FAKE POS to toggle it" })
+    sec:label({ name = "UP and DOWN steer flight and bunny hop" })
+end
+
+end)
 
 task.spawn(initMusicPlayer)
 task.spawn(initKeybindsWidget)
-task.spawn(initCosmeticChangerPill)
+
 
 
 
@@ -15707,6 +15636,8 @@ else
     pcall(function()
         local first = tostring(__rivalsError):match("^[^|]*") or tostring(__rivalsError)
         Library.notifications:create_notification({ name = "Rivals failed to load", info = first, lifetime = 15 })
-        Library:init_config(window)
     end)
 end
+pcall(function()
+    Library:finish_menu()
+end)
