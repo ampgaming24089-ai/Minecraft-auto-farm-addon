@@ -9051,6 +9051,7 @@ do
     })
 end
 
+local charDesyncTab
 local charFPTab, charAnglesTab = window:tab({
     name = "character",
     icon = TAB_ICONS.character,
@@ -9271,6 +9272,7 @@ do
 end
 
 do
+    charDesyncTab = charAnglesTab
     local col1 = charDesyncTab:column({})
     local secDesync = col1:section({ name = "Subterranean & Void Desync", default = true, icon = "rbxassetid://6031075931" })
 
