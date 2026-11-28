@@ -4899,6 +4899,13 @@ do
             pcall(function()
                 SkidLib:Configs(skidWindow)
             end)
+            -- the heaviest Christmas effects start off to keep the game smooth, they can be turned on in the Festive tab
+            for _, flag in { "xmas_snow", "xmas_lights" } do
+                local setter = SkidLib.ConfigFlags[flag]
+                if setter then
+                    pcall(setter, false)
+                end
+            end
             built = true
         end,
     }, {
@@ -10013,6 +10020,7 @@ do
     })
 end
 
+local charDesyncTab
 local charFPTab, charAnglesTab = window:tab({
     name = "character",
     icon = "rbxassetid://10747373176",
@@ -10233,6 +10241,7 @@ do
 end
 
 do
+    charDesyncTab = charAnglesTab
     local col1 = charDesyncTab:column({})
     local secDesync = col1:section({ name = "Subterranean & Void Desync", default = true, icon = "rbxassetid://6031075931" })
 
