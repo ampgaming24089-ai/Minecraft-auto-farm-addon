@@ -1,4 +1,20 @@
 print("[Rivals] 1/4 script started")
+-- wait for the game, so the hooks and the menu start from a finished load
+if not game:IsLoaded() then
+    game.Loaded:Wait()
+end
+do
+    local players = game:GetService("Players")
+    local waited = 0
+    while not players.LocalPlayer and waited < 10 do
+        task.wait(0.1)
+        waited += 0.1
+    end
+    pcall(function()
+        game:GetService("ReplicatedStorage"):WaitForChild("Modules", 10)
+    end)
+    task.wait(1)
+end
 -- Rivals features inside the Skid Hub (Christmas) menu. The menu library is embedded, nothing is downloaded for it.
 local SkidLib
 do
@@ -4294,9 +4310,15 @@ Items.Input = Library:Create("TextBox", {
                     return 0.12 + 0.88 * v * v
                 end
 
+                local decorAccum = 0
                 Library:Connection(RunService.Heartbeat, function(dt)
                     clock = clock + dt
                     santa.clock = clock
+                    -- the decorations update about 12 times a second instead of every frame, that is what made the menu laggy
+                    decorAccum = decorAccum + dt
+                    if decorAccum < 0.08 then return end
+                    dt = decorAccum
+                    decorAccum = 0
                     if not Win.Visible then return end
 
                     -- snow
@@ -4809,6 +4831,7 @@ do
     Section.separator = Section.seperator
 
     -- tabs: every sub tab of a Rivals tab becomes sections of one Skid Hub tab, so the tab list stays short
+    local sectionCount = 0
     local skidTabs: { [string]: any } = {}
 
     local function skidTabFor(name: string): any
@@ -4829,6 +4852,11 @@ do
             local side = if self.Columns % 2 == 1 then "Left" else "Right"
             local column: any = {}
             function column.section(_self: any, options: any): any
+                -- spread the menu build over a few frames so the game does not freeze while loading
+                sectionCount += 1
+                if sectionCount % 4 == 0 then
+                    task.wait()
+                end
                 local title = ascii(options.name)
                 if sub and sub ~= "" then
                     title = ascii(sub) .. " - " .. title
