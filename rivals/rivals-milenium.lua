@@ -83,6 +83,28 @@ getgenv().loaded = true
     local mouse = lp:GetMouse() 
     local gui_offset = gui_service:GetGuiInset().Y
 
+    -- touch helpers
+    local last_touch = nil
+    uis.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.Touch then
+            last_touch = input.Position
+        end
+    end)
+    uis.InputChanged:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.Touch then
+            last_touch = input.Position
+        elseif input.UserInputType == Enum.UserInputType.MouseMovement then
+            last_touch = nil
+        end
+    end)
+    local function tapbegan(object, handler)
+        local link = object.InputBegan:Connect(handler)
+        object.TouchTap:Connect(function()
+            handler({ UserInputType = Enum.UserInputType.TouchTap })
+        end)
+        return link
+    end
+
     local max = math.max 
     local floor = math.floor 
     local min = math.min 
@@ -231,7 +253,7 @@ getgenv().loaded = true
             local og_size = frame.Size  
 
             Frame.InputBegan:Connect(function(input)
-                if input.UserInputType == Enum.UserInputType.MouseButton1 then
+                if (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch) then
                     resizing = true
                     start = input.Position
                     start_size = frame.Size
@@ -239,13 +261,13 @@ getgenv().loaded = true
             end)
 
             Frame.InputEnded:Connect(function(input)
-                if input.UserInputType == Enum.UserInputType.MouseButton1 then
+                if (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch) then
                     resizing = false
                 end
             end)
 
             library:connection(uis.InputChanged, function(input, game_event) 
-                if resizing and input.UserInputType == Enum.UserInputType.MouseMovement then
+                if resizing and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
                     local viewport_x = camera.ViewportSize.X
                     local viewport_y = camera.ViewportSize.Y
 
@@ -287,8 +309,12 @@ getgenv().loaded = true
         end 
 
         function library:mouse_in_frame(uiobject)
-            local y_cond = uiobject.AbsolutePosition.Y <= mouse.Y and mouse.Y <= uiobject.AbsolutePosition.Y + uiobject.AbsoluteSize.Y
-            local x_cond = uiobject.AbsolutePosition.X <= mouse.X and mouse.X <= uiobject.AbsolutePosition.X + uiobject.AbsoluteSize.X
+            local px, py = mouse.X, mouse.Y
+            if last_touch then
+                px, py = last_touch.X, last_touch.Y
+            end
+            local y_cond = uiobject.AbsolutePosition.Y <= py and py <= uiobject.AbsolutePosition.Y + uiobject.AbsoluteSize.Y
+            local x_cond = uiobject.AbsolutePosition.X <= px and px <= uiobject.AbsolutePosition.X + uiobject.AbsoluteSize.X
 
             return (y_cond and x_cond)
         end
@@ -299,7 +325,8 @@ getgenv().loaded = true
             local start 
 
             frame.InputBegan:Connect(function(input)
-                if input.UserInputType == Enum.UserInputType.MouseButton1 then
+                if input.UserInputType == Enum.UserInputType.MouseButton1 or (input.UserInputType == Enum.UserInputType.Touch
+                    and (input.Position.Y + gui_offset) - frame.AbsolutePosition.Y < 90) then
                     dragging = true
                     start = input.Position
                     start_size = frame.Position
@@ -307,13 +334,13 @@ getgenv().loaded = true
             end)
 
             frame.InputEnded:Connect(function(input)
-                if input.UserInputType == Enum.UserInputType.MouseButton1 then
+                if (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch) then
                     dragging = false
                 end
             end)
 
             library:connection(uis.InputChanged, function(input, game_event) 
-                if dragging and input.UserInputType == Enum.UserInputType.MouseMovement then
+                if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
                     local viewport_x = camera.ViewportSize.X
                     local viewport_y = camera.ViewportSize.Y
 
@@ -786,7 +813,7 @@ getgenv().loaded = true
             });
 
             local open = true 
-            items[ "close button" ].InputBegan:Connect(function(input)
+            tapbegan(items[ "close button" ], function(input)
                 if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.TouchTap then
                     open = not open 
 
@@ -1448,7 +1475,7 @@ getgenv().loaded = true
             end;
 
             if cfg.fading_toggle then
-                items[ "button" ].InputBegan:Connect(function(input)
+                tapbegan(items[ "button" ], function(input)
                     if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.TouchTap then
                         cfg.default = not cfg.default 
                         cfg.toggle_section(cfg.default) 
@@ -1699,7 +1726,7 @@ getgenv().loaded = true
                 flags[cfg.flag] = bool
             end 
             
-            items[ "toggle" ].InputBegan:Connect(function(input)
+            tapbegan(items[ "toggle" ], function(input)
                 if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.TouchTap then
                     cfg.enabled = not cfg.enabled 
                     cfg.set(cfg.enabled)
@@ -1926,7 +1953,7 @@ getgenv().loaded = true
             end)
 
             library:connection(uis.InputChanged, function(input)
-                if cfg.dragging and input.UserInputType == Enum.UserInputType.MouseMovement then 
+                if cfg.dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then 
                     local size_x = (input.Position.X - items[ "slider" ].AbsolutePosition.X) / items[ "slider" ].AbsoluteSize.X
                     local value = ((cfg.max - cfg.min) * size_x) + cfg.min
                     cfg.set(value)
@@ -1934,7 +1961,7 @@ getgenv().loaded = true
             end)
 
             library:connection(uis.InputEnded, function(input)
-                if input.UserInputType == Enum.UserInputType.MouseButton1 then
+                if (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch) then
                     cfg.dragging = false
                     library:tween(items[ "value" ], {TextColor3 = rgb(72, 72, 73)}, Enum.EasingStyle.Quad, 0.2) 
                 end 
@@ -2256,7 +2283,7 @@ getgenv().loaded = true
                 end
             end
 
-            items[ "dropdown" ].InputBegan:Connect(function(input)
+            tapbegan(items[ "dropdown" ], function(input)
                 if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.TouchTap then
                     cfg.open = not cfg.open  
                     cfg.set_visible(cfg.open)
@@ -2796,8 +2823,13 @@ getgenv().loaded = true
             end
             
             function cfg.update_color() 
-                local mouse = uis:GetMouseLocation() 
-                local offset = vec2(mouse.X, mouse.Y - gui_offset) 
+                local offset
+                if last_touch then
+                    offset = vec2(last_touch.X, last_touch.Y)
+                else
+                    local mouse = uis:GetMouseLocation()
+                    offset = vec2(mouse.X, mouse.Y - gui_offset)
+                end
 
                 if dragging_sat then	
                     s = math.clamp((offset - items["sat"].AbsolutePosition).X / items["sat"].AbsoluteSize.X, 0, 1)
@@ -2811,7 +2843,7 @@ getgenv().loaded = true
                 cfg.set()
             end
 
-            items[ "colorpicker" ].InputBegan:Connect(function(input)
+            tapbegan(items[ "colorpicker" ], function(input)
                 if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.TouchTap then
                     cfg.open = not cfg.open 
 
@@ -2820,13 +2852,13 @@ getgenv().loaded = true
             end)
 
             uis.InputChanged:Connect(function(input)
-                if (dragging_sat or dragging_hue or dragging_alpha) and input.UserInputType == Enum.UserInputType.MouseMovement then
+                if (dragging_sat or dragging_hue or dragging_alpha) and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
                     cfg.update_color() 
                 end
             end)
 
             library:connection(uis.InputEnded, function(input)
-                if input.UserInputType == Enum.UserInputType.MouseButton1 then
+                if (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch) then
                     dragging_sat = false
                     dragging_hue = false
                     dragging_alpha = false
@@ -3196,7 +3228,7 @@ getgenv().loaded = true
                             PaddingLeft = dim(0, 5)
                         });
 
-                        name.InputBegan:Connect(function(input)
+                        tapbegan(name, function(input)
                             if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.TouchTap then
                                 cfg.set(option)
                                 cfg.set_visible(false)
@@ -3390,7 +3422,7 @@ getgenv().loaded = true
                 }); library:apply_theme(items[ "name" ], "accent", "BackgroundColor3");                            
             end 
 
-            items[ "button" ].InputBegan:Connect(function(input)
+            tapbegan(items[ "button" ], function(input)
                 if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.TouchTap then
                     cfg.callback()
 
@@ -3493,7 +3525,7 @@ getgenv().loaded = true
                 library:close_element(cfg)
             end
             
-            items[ "tick" ].InputBegan:Connect(function(input)
+            tapbegan(items[ "tick" ], function(input)
                 if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.TouchTap then
                     cfg.open = not cfg.open
                     cfg.set_visible(cfg.open)
@@ -3580,7 +3612,7 @@ getgenv().loaded = true
                         CornerRadius = dim(0, 3)
                     });     
 
-                    button.InputBegan:Connect(function(input)
+                    tapbegan(button, function(input)
                         if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.TouchTap then
                             local current = cfg.current_element 
 
