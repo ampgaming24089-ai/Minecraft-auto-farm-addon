@@ -99,6 +99,12 @@ getgenv().loaded = true
     end)
     -- mouse: act on the press. touch: act when the finger lifts close to where it landed (a tap, not a scroll or a drag)
     local function tapbegan(object, handler)
+        -- buttons: Activated fires for a mouse click, a touch tap or a gamepad press, and never for a scroll or a drag
+        if object:IsA("GuiButton") then
+            return object.Activated:Connect(function()
+                handler({ UserInputType = Enum.UserInputType.TouchTap })
+            end)
+        end
         return object.InputBegan:Connect(function(input)
             local kind = input.UserInputType
             if kind == Enum.UserInputType.Touch then
@@ -333,7 +339,8 @@ getgenv().loaded = true
 
             frame.InputBegan:Connect(function(input)
                 if input.UserInputType == Enum.UserInputType.MouseButton1 or (input.UserInputType == Enum.UserInputType.Touch
-                    and (input.Position.Y + gui_offset) - frame.AbsolutePosition.Y < 80 * (library.window_scale or 1) + 20) then
+                    and (((input.Position.Y + gui_offset) - frame.AbsolutePosition.Y < 80 * (library.window_scale or 1) + 20)
+                        or (input.Position.X - frame.AbsolutePosition.X < 200 * (library.window_scale or 1)))) then
                     dragging = true
                     start = input.Position
                     start_size = frame.Position
