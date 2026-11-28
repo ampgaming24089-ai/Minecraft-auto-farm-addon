@@ -1,3 +1,4 @@
+getgenv().rivals_input_debug = true  -- prints which input events reach the menu, set to false to silence
 print("[Rivals] 1/4 script started")
 -- Rivals features in the Milenium UI. The library is embedded and parented to the executor's hidden gui.
 -- wait for the game, so the hooks and the menu start from a finished load
@@ -88,6 +89,9 @@ getgenv().loaded = true
     uis.InputBegan:Connect(function(input)
         if input.UserInputType == Enum.UserInputType.Touch then
             last_touch = input.Position
+            if getgenv().rivals_input_debug then
+                print("[Rivals input] touch began")
+            end
         end
     end)
     uis.InputChanged:Connect(function(input)
@@ -103,10 +107,13 @@ getgenv().loaded = true
             -- Click events (release) are the backup. On touch the press itself is what is reliable (sliders already use it),
             -- so a touch press that has not moved after a moment counts as the tap. One tap fires the handler once.
             local pending, handled, token, last_click = false, false, 0, 0
-            local function run()
+            local function run(how)
+                if getgenv().rivals_input_debug then
+                    print("[Rivals input] tap on " .. object.ClassName .. " via " .. how)
+                end
                 handler({ UserInputType = Enum.UserInputType.TouchTap })
             end
-            local function on_click()
+            local function on_click(how)
                 local now = os.clock()
                 if now - last_click < 0.08 then return end -- Activated and MouseButton1Click arrive together
                 last_click = now
@@ -118,12 +125,18 @@ getgenv().loaded = true
                     end
                 end
                 token += 1 -- cancels a press that is still waiting
-                run()
+                run(how)
             end
-            object.Activated:Connect(on_click)
-            object.MouseButton1Click:Connect(on_click)
-            if uis.TouchEnabled then
+            object.Activated:Connect(function() on_click("Activated") end)
+            object.MouseButton1Click:Connect(function() on_click("MouseButton1Click") end)
+            pcall(function()
+                object.TouchTap:Connect(function() on_click("TouchTap") end)
+            end)
+            do
                 object.MouseButton1Down:Connect(function()
+                    if getgenv().rivals_input_debug then
+                        print("[Rivals input] press on " .. object.ClassName)
+                    end
                     pending, handled = true, false
                     token += 1
                     local mine = token
@@ -132,7 +145,7 @@ getgenv().loaded = true
                         if token ~= mine or not pending or handled then return end
                         if began and last_touch and (last_touch - began).Magnitude > 12 then return end -- the finger moved: a scroll
                         handled = true
-                        run()
+                        run("press")
                     end)
                 end)
             end
