@@ -12,6 +12,30 @@ do
         task.wait(0.1)
         waited += 0.1
     end
+    -- wait for the character itself to finish spawning and rigging, not just for LocalPlayer to exist. Grabbing the
+    -- character mid-spawn (before its joints/animations settle) is a common cause of a limp, face-down character.
+    pcall(function()
+        local me = players.LocalPlayer
+        local character = me.Character
+        if not character or not character.Parent then
+            character = me.CharacterAdded:Wait()
+        end
+        character:WaitForChild("HumanoidRootPart", 10)
+        local hum = character:WaitForChild("Humanoid", 10)
+        if hum then
+            local settled, left = false, 20
+            while left > 0 and not settled do
+                task.wait(0.1)
+                left -= 1
+                local state = hum:GetState()
+                if state == Enum.HumanoidStateType.Running or state == Enum.HumanoidStateType.RunningNoPhysics
+                    or state == Enum.HumanoidStateType.Landed or state == Enum.HumanoidStateType.Jumping then
+                    settled = true
+                end
+            end
+        end
+        task.wait(0.3) -- a short settle beat after the rig reports ready
+    end)
     pcall(function()
         game:GetService("ReplicatedStorage"):WaitForChild("Modules", 10)
     end)
