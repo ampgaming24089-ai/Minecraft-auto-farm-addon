@@ -3940,7 +3940,7 @@ getgenv().loaded = true
     return library
 end)()
 local window = Library:window({
-    name        = "skid",
+    name        = "APEX",
     suffix      = ".rivals",
     gameInfo    = "Rivals",
     size        = UDim2.fromOffset(780, 505),
@@ -9658,12 +9658,12 @@ task.spawn(function()
 end)
 
 Library.notifications:create_notification({
-    name     = "Skid Hub Rivals",
+    name     = "APEX Rivals",
     info     = "Loaded",
     lifetime = 4
 })
 
-print("[Skid Hub Rivals] loaded")
+print("[APEX Rivals] loaded")
 
 local MusicPlayer = {
     Visible = false,
@@ -14224,7 +14224,7 @@ shared.MeowCosmeticChanger = {
 }
 
 
--- ===== Cosmetic changer, now a tab of the Skid Hub menu (it used to be its own window) =====
+-- ===== Cosmetic changer, now a tab of the APEX menu (it used to be its own window) =====
 do
     local state = cosmeticGuiState
     local ready = false
