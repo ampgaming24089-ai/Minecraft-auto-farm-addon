@@ -86,9 +86,11 @@ getgenv().loaded = true
 
     -- touch helpers
     local last_touch = nil
+    local touch_start, touch_travel = nil, 0 -- how far the current finger has travelled since it landed
     uis.InputBegan:Connect(function(input)
         if input.UserInputType == Enum.UserInputType.Touch then
             last_touch = input.Position
+            touch_start, touch_travel = input.Position, 0
             if getgenv().rivals_input_debug then
                 print("[Rivals input] touch began")
             end
@@ -97,8 +99,17 @@ getgenv().loaded = true
     uis.InputChanged:Connect(function(input)
         if input.UserInputType == Enum.UserInputType.Touch then
             last_touch = input.Position
+            if not touch_start then
+                touch_start = input.Position
+            end
+            touch_travel = (input.Position - touch_start).Magnitude
         elseif input.UserInputType == Enum.UserInputType.MouseMovement then
             last_touch = nil
+        end
+    end)
+    uis.InputEnded:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.Touch then
+            touch_start, touch_travel = nil, 0
         end
     end)
     -- mouse: act on the press. touch: act when the finger lifts close to where it landed (a tap, not a scroll or a drag)
@@ -140,10 +151,9 @@ getgenv().loaded = true
                     pending, handled = true, false
                     token += 1
                     local mine = token
-                    local began = last_touch
                     task.delay(0.12, function()
                         if token ~= mine or not pending or handled then return end
-                        if began and last_touch and (last_touch - began).Magnitude > 12 then return end -- the finger moved: a scroll
+                        if touch_travel > 12 then return end -- the finger moved: a scroll, not a tap
                         handled = true
                         run("press")
                     end)
