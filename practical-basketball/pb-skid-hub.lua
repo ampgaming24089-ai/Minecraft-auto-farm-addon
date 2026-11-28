@@ -19337,6 +19337,13 @@ local function createSkidUI(Library, Canvas, buildThemeTab)
         return setmetatable({ UI = self.UI, Tab = self, Name = name }, Group)
     end
 
+    function SkidUI.cardError(self: any, tab: any, text: string)
+        local sec = self:section(tab.State, "Failed to start", 8)
+        local first = tostring(text):match("^[^\n]*") or text
+        self:labels(sec, first, 46)
+        self:labels(sec, "Press F9 for the full error and send it over", 46)
+    end
+
     function SkidUI.tab(self: any, name: string): any
         if name == "Help" then
             -- the old menu's help pages are not part of the Skid Hub menu
@@ -19646,7 +19653,24 @@ local SkidUI = createSkidUI(Library, Canvas, buildThemeTab)
 local function launch()
     table.clear(loaded)
     loaded.ui = SkidUI
-    return import("main")(SkidUI, launch, Loader)
+    local ok, result = xpcall(function()
+        return import("main")(SkidUI, launch, Loader)
+    end, function(problem)
+        return tostring(problem) .. "
+" .. tostring(debug.traceback())
+    end)
+    if ok then
+        return result
+    end
+    warn("[PB] failed to start: " .. tostring(result))
+    pcall(function()
+        local shown = SkidUI.new({ Id = "Practical Basketball", OnUnload = function() end })
+        local tab = shown:tab("Error")
+        local sec = tab:section("Error")
+        shown:cardError(tab, tostring(result))
+        shown:start()
+    end)
+    return nil
 end
 
 return launch()
