@@ -19656,8 +19656,7 @@ local function launch()
     local ok, result = xpcall(function()
         return import("main")(SkidUI, launch, Loader)
     end, function(problem)
-        return tostring(problem) .. "
-" .. tostring(debug.traceback())
+        return tostring(problem) .. " | " .. tostring(debug.traceback())
     end)
     if ok then
         return result
