@@ -122,7 +122,7 @@ getgenv().loaded = true
                 if getgenv().rivals_input_debug then
                     print("[Rivals input] tap on " .. object.ClassName .. " via " .. how)
                 end
-                handler({ UserInputType = Enum.UserInputType.TouchTap })
+                handler({ UserInputType = Enum.UserInputType.MouseButton1 })
             end
             local function on_click(how)
                 local now = os.clock()
@@ -170,7 +170,7 @@ getgenv().loaded = true
                     if input.UserInputState == Enum.UserInputState.End then
                         link:Disconnect()
                         if (input.Position - start).Magnitude < 16 then
-                            handler({ UserInputType = Enum.UserInputType.TouchTap, Position = input.Position })
+                            handler({ UserInputType = Enum.UserInputType.MouseButton1, Position = input.Position })
                         end
                     end
                 end)
@@ -905,7 +905,7 @@ getgenv().loaded = true
 
             local open = true 
             tapbegan(items[ "close button" ], function(input)
-                if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.TouchTap then
+                if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.MouseButton1 then
                     open = not open 
 
                     cfg.toggle_menu(open)
@@ -1567,7 +1567,7 @@ getgenv().loaded = true
 
             if cfg.fading_toggle then
                 tapbegan(items[ "button" ], function(input)
-                    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.TouchTap then
+                    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.MouseButton1 then
                         cfg.default = not cfg.default 
                         cfg.toggle_section(cfg.default) 
                     end 
@@ -1818,14 +1818,14 @@ getgenv().loaded = true
             end 
             
             tapbegan(items[ "toggle" ], function(input)
-                if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.TouchTap then
+                if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.MouseButton1 then
                     cfg.enabled = not cfg.enabled 
                     cfg.set(cfg.enabled)
                 end
             end)
 
             tapbegan(items[ "toggle_button" ], function(input)
-                if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.TouchTap then
+                if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.MouseButton1 then
                     cfg.enabled = not cfg.enabled 
                     cfg.set(cfg.enabled)
                 end 
@@ -2383,7 +2383,7 @@ getgenv().loaded = true
             end
 
             tapbegan(items[ "dropdown" ], function(input)
-                if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.TouchTap then
+                if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.MouseButton1 then
                     cfg.open = not cfg.open  
                     cfg.set_visible(cfg.open)
                 end 
@@ -2943,7 +2943,7 @@ getgenv().loaded = true
             end
 
             tapbegan(items[ "colorpicker" ], function(input)
-                if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.TouchTap then
+                if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.MouseButton1 then
                     cfg.open = not cfg.open 
 
                     cfg.set_visible(cfg.open)   
@@ -3328,7 +3328,7 @@ getgenv().loaded = true
                         });
 
                         tapbegan(name, function(input)
-                            if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.TouchTap then
+                            if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.MouseButton1 then
                                 cfg.set(option)
                                 cfg.set_visible(false)
                                 cfg.open = false
@@ -3522,7 +3522,7 @@ getgenv().loaded = true
             end 
 
             tapbegan(items[ "button" ], function(input)
-                if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.TouchTap then
+                if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.MouseButton1 then
                     cfg.callback()
 
                     items[ "name" ].TextColor3 = themes.preset.accent 
@@ -3625,7 +3625,7 @@ getgenv().loaded = true
             end
             
             tapbegan(items[ "tick" ], function(input)
-                if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.TouchTap then
+                if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.MouseButton1 then
                     cfg.open = not cfg.open
                     cfg.set_visible(cfg.open)
                 end 
@@ -3712,7 +3712,7 @@ getgenv().loaded = true
                     });     
 
                     tapbegan(button, function(input)
-                        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.TouchTap then
+                        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.MouseButton1 then
                             local current = cfg.current_element 
 
                             if current and current ~= name then 
