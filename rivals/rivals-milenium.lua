@@ -345,8 +345,8 @@ getgenv().loaded = true
 
             library:connection(uis.InputChanged, function(input, game_event) 
                 if resizing and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
-                    local viewport_x = camera.ViewportSize.X
-                    local viewport_y = camera.ViewportSize.Y
+                    local viewport_x = library.screen_size().X
+                    local viewport_y = library.screen_size().Y
 
                     local current_size = dim2(
                         start_size.X.Scale,
@@ -411,8 +411,8 @@ getgenv().loaded = true
 
             library:connection(uis.InputChanged, function(input, game_event) 
                 if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
-                    local viewport_x = camera.ViewportSize.X
-                    local viewport_y = camera.ViewportSize.Y
+                    local viewport_x = library.screen_size().X
+                    local viewport_y = library.screen_size().Y
 
                     local center_x = math.clamp(start_size.X.Scale * viewport_x + start_size.X.Offset + (input.Position.X - start.X), 60, viewport_x - 60)
                     local center_y = math.clamp(start_size.Y.Scale * viewport_y + start_size.Y.Offset + (input.Position.Y - start.Y), 40, viewport_y - 40)
@@ -629,13 +629,24 @@ getgenv().loaded = true
                 });
 
                 -- fit the window to the screen: smaller on a phone, centred, and refitted when the screen changes
+                local function screen_size()
+                    local size = library[ "items" ].AbsoluteSize
+                    if size.X > 100 and size.Y > 100 then
+                        return size
+                    end
+                    return camera.ViewportSize
+                end
+                library.screen_size = screen_size
                 local function fit_window()
-                    local view = camera.ViewportSize
-                    local base = uis.TouchEnabled and 0.7 or scale
-                    local fit = math.min(base, (view.X - 24) / items[ "main" ].Size.X.Offset, (view.Y - 24) / items[ "main" ].Size.Y.Offset)
-                    fit = math.max(fit, 0.4)
+                    local view = screen_size()
+                    -- smaller on phones and small screens, and always small enough to fit with a margin
+                    local base = (uis.TouchEnabled or view.X < 1100) and 0.65 or scale
+                    local fit = math.min(base, (view.X - 20) / items[ "main" ].Size.X.Offset, (view.Y - 20) / items[ "main" ].Size.Y.Offset)
+                    fit = math.max(fit, 0.35)
                     items[ "ui_scale" ].Scale = fit
                     library.window_scale = fit
+                    items[ "main" ].AnchorPoint = vec2(0.5, 0.5)
+                    items[ "main" ].Position = dim2(0.5, 0, 0.5, 0)
                 end
                 fit_window()
                 library:connection(camera:GetPropertyChangedSignal("ViewportSize"), fit_window)
