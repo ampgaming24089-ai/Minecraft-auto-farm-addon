@@ -35,6 +35,23 @@ do
             end
         end
         task.wait(0.3) -- a short settle beat after the rig reports ready
+
+        -- The game's own Animate script can miss the very first state-change signal if this script was still busy
+        -- loading right when the character spawned, leaving the rig with no animation driving it at all, which looks
+        -- exactly like a limp, face-down character. Restarting Animate's connections fixes that directly, instead of
+        -- relying on something else (like Fake Position's own animation) to start an animation as a side effect.
+        pcall(function()
+            local animator = hum and hum:FindFirstChildOfClass("Animator")
+            local playing = animator and animator:GetPlayingAnimationTracks() or {}
+            if #playing == 0 then
+                local animate = character:FindFirstChild("Animate")
+                if animate then
+                    animate.Disabled = true
+                    task.wait()
+                    animate.Disabled = false
+                end
+            end
+        end)
     end)
     pcall(function()
         game:GetService("ReplicatedStorage"):WaitForChild("Modules", 10)
