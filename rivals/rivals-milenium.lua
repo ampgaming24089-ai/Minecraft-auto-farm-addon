@@ -3947,6 +3947,19 @@ local window = Library:window({
 })
 print("[Rivals] 3/4 menu ready, loading the features")
 
+-- Edit any of these to change a tab's icon. Use "rbxassetid://<id>" for a Roblox image/decal you own or uploaded,
+-- or an "http://...png"/"https://...png" link some executors load directly. To get your own id: upload the image as a
+-- Decal at create.roblox.com/dashboard/creations (Create tab), then use the id it gives you, e.g. "rbxassetid://123456789".
+local TAB_ICONS = {
+    main      = "rbxassetid://10723415766",
+    visuals   = "rbxassetid://6031075931",
+    esp       = "rbxassetid://10734975692",
+    misc      = "rbxassetid://10709769508",
+    character = "rbxassetid://10747373176",
+    configs   = "rbxassetid://10734950309",
+    cosmetics = "rbxassetid://6031075931",
+}
+
 -- Executors without a Drawing library: give the script inert drawing objects so the rest still runs (overlays stay invisible)
 do
     local env = getgenv()
@@ -7044,7 +7057,7 @@ window:seperator({ name = "game" })
 
 local mainRageTab, mainVoidspamTab, mainLegitTab, mainAATab = window:tab({
     name = "main",
-    icon = "rbxassetid://10723415766",
+    icon = TAB_ICONS.main,
     tabs = { "rage", "voidspam", "legit", "anti-aim" }
 })
 
@@ -7498,7 +7511,7 @@ end
 
 local visVMTab, visFXTab, visHUDTab, visWorldTab = window:tab({
     name = "visuals",
-    icon = "rbxassetid://6031075931",
+    icon = TAB_ICONS.visuals,
     tabs = { "viewmodel", "effects", "hud", "world" }
 })
 
@@ -8264,7 +8277,7 @@ end
 
 local espPlayersTab, espChamsTab, espTracersTab = window:tab({
     name = "esp",
-    icon = "rbxassetid://10734975692",
+    icon = TAB_ICONS.esp,
     tabs = { "Players", "Chams", "Tracers" }
 })
 
@@ -8888,7 +8901,7 @@ end
 
 local miscMoveTab, miscAutoTab, miscExploitsTab = window:tab({
     name = "misc",
-    icon = "rbxassetid://10709769508",
+    icon = TAB_ICONS.misc,
     tabs = { "Movement", "Automation", "Exploits" }
 })
 
@@ -9040,7 +9053,7 @@ end
 
 local charFPTab, charAnglesTab = window:tab({
     name = "character",
-    icon = "rbxassetid://10747373176",
+    icon = TAB_ICONS.character,
     tabs = { "Fake Position", "Angles" }
 })
 
@@ -9336,7 +9349,7 @@ window:seperator({ name = "other" })
 
 local configMainTab, settingsMainTab = window:tab({
     name = "configs",
-    icon = "rbxassetid://10734950309",
+    icon = TAB_ICONS.configs,
     tabs = { "configs", "settings" }
 })
 
@@ -14300,7 +14313,7 @@ do
         end
     end
 
-    local tab = window:tab({ name = "cosmetics", icon = "rbxassetid://6031075931", tabs = { "changer" } })
+    local tab = window:tab({ name = "cosmetics", icon = TAB_ICONS.cosmetics, tabs = { "changer" } })
     local colPick = tab:column({})
     local secPick = colPick:section({ name = "Pick A Weapon", size = 1, default = true, icon = "rbxassetid://6031075931" })
     local colApply = tab:column({})
