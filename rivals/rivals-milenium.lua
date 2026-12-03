@@ -4346,13 +4346,31 @@ getgenv().SetFakePositionHideMesh = function(h)
     end
 end
 
-task.spawn(function()
-    task.wait(1)
+local function unstickFromUnderMap(character)
     pcall(function()
+        character:WaitForChild("HumanoidRootPart", 10)
+        local hum = character:WaitForChild("Humanoid", 10)
+        if hum then
+            local settled, left = false, 20
+            while left > 0 and not settled do
+                task.wait(0.1)
+                left -= 1
+                local state = hum:GetState()
+                if state == Enum.HumanoidStateType.Running or state == Enum.HumanoidStateType.RunningNoPhysics
+                    or state == Enum.HumanoidStateType.Landed or state == Enum.HumanoidStateType.Jumping then
+                    settled = true
+                end
+            end
+        end
+        task.wait(0.5)
         setFakePosition(true)
         task.wait(0.2)
         setFakePosition(false)
     end)
+end
+task.spawn(unstickFromUnderMap, LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait())
+LocalPlayer.CharacterAdded:Connect(function(character)
+    task.spawn(unstickFromUnderMap, character)
 end)
 
 UserInputService.InputBegan:Connect(function(input, gameProcessed)
