@@ -4119,6 +4119,19 @@ local meowState = {
     ActiveSkybox = nil,
 }
 
+local meowCleanupConnections = {}
+local function meowTrack(conn)
+    table.insert(meowCleanupConnections, conn)
+    return conn
+end
+getgenv().meow_cleanup = function()
+    meowState.Destroyed = true
+    for _, conn in ipairs(meowCleanupConnections) do
+        pcall(function() conn:Disconnect() end)
+    end
+    table.clear(meowCleanupConnections)
+end
+
 local fakePos = {
     Enabled           = false,
     Depth             = 5.8,
@@ -9702,7 +9715,7 @@ Library:init_config(window)
 
 initProceduralDrawings()
 
-local stepConn = RunService.Heartbeat:Connect(function()
+local stepConn = meowTrack(RunService.Heartbeat:Connect(function()
     if meowState.Destroyed then return end
     get_target()
     runCombatAimbot()
@@ -9713,9 +9726,9 @@ local stepConn = RunService.Heartbeat:Connect(function()
     runAutoQueue()
     runBunnyHop()
     runSpoofers()
-end)
+end))
 
-local renderConn = RunService.RenderStepped:Connect(function(dt)
+local renderConn = meowTrack(RunService.RenderStepped:Connect(function(dt)
     if meowState.Destroyed then return end
     runAntiAim()
     updateEsp()
@@ -9725,7 +9738,7 @@ local renderConn = RunService.RenderStepped:Connect(function(dt)
     updateBulletTracers()
     updateCameraAndWorld(dt)
     updateWorldLighting(dt)
-end)
+end))
 
 task.spawn(function()
     task.wait(0.2)
